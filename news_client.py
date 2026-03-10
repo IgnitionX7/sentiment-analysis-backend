@@ -16,7 +16,8 @@ def fetch_articles(keyword, page_size=10):
         params={
             "q": keyword,
             "pageSize": page_size,
-            "sortBy": "publishedAt",
+            "sortBy": "relevancy",
+            "searchIn": "title,description",
             "language": "en",
             "apiKey": api_key,
         },
