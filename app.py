@@ -3,12 +3,21 @@ from flask_cors import CORS
 from dotenv import load_dotenv
 
 from news_client import fetch_articles
+from bluesky_client import fetch_posts
 from sentiment import analyze_sentiment
 
 load_dotenv()
 
 app = Flask(__name__)
 CORS(app)
+
+VALID_SOURCES = {"bluesky", "newsapi"}
+
+
+def _fetch_by_source(keyword, page_size, source):
+    if source == "newsapi":
+        return fetch_articles(keyword, page_size=page_size)
+    return fetch_posts(keyword, limit=page_size)
 
 
 @app.route("/health", methods=["GET"])
@@ -27,11 +36,14 @@ def fetch():
         return jsonify({"error": "'query' must not be empty"}), 400
 
     page_size = body.get("page_size", 10)
+    source = body.get("source", "bluesky")
+    if source not in VALID_SOURCES:
+        return jsonify({"error": f"Invalid source. Choose from: {', '.join(VALID_SOURCES)}"}), 400
 
     try:
-        articles = fetch_articles(keyword, page_size=page_size)
+        articles = _fetch_by_source(keyword, page_size, source)
     except RuntimeError as e:
-        return jsonify({"error": f"Failed to fetch articles: {e}"}), 502
+        return jsonify({"error": f"Failed to fetch posts: {e}"}), 502
 
     return jsonify({"articles": articles})
 
@@ -54,11 +66,14 @@ def analyze():
             return jsonify({"error": "'query' must not be empty"}), 400
 
         page_size = body.get("page_size", 10)
+        source = body.get("source", "bluesky")
+        if source not in VALID_SOURCES:
+            return jsonify({"error": f"Invalid source. Choose from: {', '.join(VALID_SOURCES)}"}), 400
 
         try:
-            articles = fetch_articles(keyword, page_size=page_size)
+            articles = _fetch_by_source(keyword, page_size, source)
         except RuntimeError as e:
-            return jsonify({"error": f"Failed to fetch articles: {e}"}), 502
+            return jsonify({"error": f"Failed to fetch posts: {e}"}), 502
 
     if not articles:
         return jsonify({"results": []})
